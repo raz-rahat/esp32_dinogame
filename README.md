@@ -1,6 +1,8 @@
 # T-Rex Dino Game — ESP32-S3 Build
 
-A customized version of [T-rex-duino](https://github.com/AlexIII/t-rex-duino) (the Chrome offline dino game) running on an **ESP32-S3**, with a custom branded splash screen and a redesigned Game Over screen.
+A customized port of [T-rex-duino](https://github.com/AlexIII/t-rex-duino) (the Chrome offline dino game) for the **ESP32-S3-N16R8**, featuring a custom branded splash screen, a redesigned Game Over screen, and a capacitive touch input in place of a physical button.
+
+This build shares its wiring layout with other projects in this series (e.g. Themochi), so the same hardware can run either sketch — just upload the code you want.
 
 ## Files
 
@@ -19,7 +21,7 @@ All three files must stay in the **same folder** and be opened together in Ardui
 | MCU | ESP32-S3-N16R8 dev board (44-pin, dual USB-C) |
 | Display | 0.96" I2C OLED (SH1106, 128x64, dual-tone yellow/blue) — pins: `GND VDD SCK SDA` |
 | Input | TTP223 capacitive touch sensor — pins: `GND VCC SIG` |
-| Sound | 3-pin active buzzer module — pins: `− (GND)  middle (VCC)  S (Signal)` |
+| Sound | 3-pin active buzzer module (optional) — pins: `− (GND)  middle (VCC)  S (Signal)` |
 
 ## Wiring
 
@@ -31,10 +33,10 @@ All three files must stay in the **same folder** and be opened together in Ardui
 | **OLED** | SDA | GPIO8 |
 | **Touch Sensor** | GND | GND |
 | **Touch Sensor** | VCC | 3V3 |
-| **Touch Sensor** | SIG | GPIO15 |
-| **Buzzer** | − (GND) | GND |
-| **Buzzer** | middle (VCC) | 3V3 |
-| **Buzzer** | S (Signal) | GPIO12 |
+| **Touch Sensor** | SIG | GPIO4 |
+| **Buzzer** *(optional)* | − (GND) | GND |
+| **Buzzer** *(optional)* | middle (VCC) | 3V3 |
+| **Buzzer** *(optional)* | S (Signal) | GPIO12 |
 
 ```
                      ┌─────────────────────────────┐
@@ -47,11 +49,11 @@ All three files must stay in the **same folder** and be opened together in Ardui
                      │                               │
    Touch ── GND ─────┤ GND                           │
    Touch ── VCC ─────┤ 3V3                           │
-   Touch ── SIG ─────┤ GPIO15                        │
+   Touch ── SIG ─────┤ GPIO4                         │
                      │                               │
-   Buzzer ── − ──────┤ GND                           │
-   Buzzer ── VCC ────┤ 3V3                           │
-   Buzzer ── S ──────┤ GPIO12                        │
+   Buzzer ── − ──────┤ GND         (optional)        │
+   Buzzer ── VCC ────┤ 3V3         (optional)        │
+   Buzzer ── S ──────┤ GPIO12      (optional)        │
                      └─────────────────────────────┘
 ```
 
@@ -64,7 +66,9 @@ All three files must stay in the **same folder** and be opened together in Ardui
 | GPIO22–25 | Don't physically exist on the ESP32-S3 chip |
 | GPIO26–32 | Reserved internally for flash/PSRAM, not broken out on this board |
 
-Power: all three modules run fine off the **3V3** rail. If the buzzer sounds too quiet, it can instead be powered from the **5V** pin — signal stays on GPIO12 either way.
+Power: all modules run fine off the **3V3** rail. If the buzzer sounds too quiet, it can instead be powered from the **5V** pin — signal stays on GPIO12 either way. The buzzer is optional; the game runs normally without one connected (silently).
+
+> **Note on GPIO4:** this build uses GPIO4 for the touch sensor (instead of GPIO15) so the wiring is identical across this project and other sketches in the same series — swap sketches by re-uploading code only, no rewiring needed.
 
 ## Arduino IDE Setup
 
@@ -91,15 +95,16 @@ Baked directly into `TRexCore.h` as a full-screen bitmap (`splash_screen_bitmap`
 
 ## Key Fixes Applied for This Hardware
 
-These were necessary changes from the original t-rex-duino code, specific to this ESP32-S3 board + TTP223 touch sensor combination:
+These were necessary changes from the original t-rex-duino code, specific to the ESP32-S3-N16R8 + TTP223 touch sensor combination:
 
 1. **I2C pins:** `Wire.begin(21, 22)` → `Wire.begin(8, 9)` — the ESP32-S3 chip has no GPIO22 at all (it skips GPIO22–25), so the OLED wouldn't have initialized on the original pins.
 2. **Touch sensor polarity:** the TTP223 module actively drives its SIG pin — **HIGH when touched, LOW when idle** (unlike a plain button wired with a pull-up, which the original code assumed). Fixed:
    - `pinMode(TOUCH_SENSOR_PIN, INPUT)` instead of `INPUT_PULLUP`
    - `buttonPressed()` now checks `== HIGH` instead of `== LOW`
+3. **Touch sensor pin:** moved from GPIO15 to **GPIO4** to standardize wiring with other sketches in this series.
 
 Both fixes are already applied in the files provided — no further changes needed, just wire it up as above and upload.
 
 ## Credits
 
-Base game engine: [T-rex-duino](https://github.com/AlexIII/t-rex-duino) by [AlexIII](https://github.com/AlexIII). Adapted here for ESP32-S3 with custom branding and Game Over layout.
+Base game engine: [T-rex-duino](https://github.com/AlexIII/t-rex-duino) by [AlexIII](https://github.com/AlexIII). Ported to ESP32-S3-N16R8 and adapted here with custom branding and Game Over layout.

@@ -1,183 +1,243 @@
-# T-Rex Dino Game — ESP32-S3 / ESP32 Devkit1 Build
+# 🦖 Dino Game — ESP32 এ Chrome এর অফলাইন ডাইনো গেম (OLED + টাচ সেন্সর)
 
-A customized port of [T-rex-duino](https://github.com/AlexIII/t-rex-duino) (the Chrome offline dino game), featuring a custom branded splash screen, a redesigned Game Over screen, and a capacitive touch input in place of a physical button.
+Chrome ব্রাউজারের বিখ্যাত অফলাইন **"T-Rex Runner"** গেমটাকেই এবার নিয়ে আসা হয়েছে একটা ছোট OLED স্ক্রিনে, ESP32 দিয়ে চালানোর জন্য! একটামাত্র টাচ সেন্সর দিয়ে ডাইনোকে লাফ করানো যায়, ক্যাকটাস ও উড়ন্ত ডাইনোসর (Pterodactyl) এড়িয়ে চলতে হয়, স্কোর বাড়তে থাকে, দিন-রাত পরিবর্তন হয়, এমনকি হার্ট (লাইফ) কুড়িয়েও নেওয়া যায়।
 
-Primarily built for the **ESP32-S3-N16R8**, and also portable to a standard **ESP32 Devkit1 (WROOM-32)** with a couple of pin changes — see [Porting to ESP32 Devkit1](#porting-to-esp32-devkit1) below.
+এই প্রজেক্টটা মূলত [T-rex-duino](https://github.com/AlexIII/t-rex-duino) (by AlexIII) থেকে অ্যাডাপ্ট করে ESP32-S3 এর জন্য কাস্টমাইজ করা হয়েছে (Themochi প্রজেক্টের মতোই SDA=8, SCL=9, টাচ সেন্সর পিন=4 ব্যবহার করে)।
 
-This build shares its wiring layout with other projects in this series (e.g. Themochi), so the same ESP32-S3 hardware can run either sketch — just upload the code you want.
+## ✨ ফিচার সমূহ
+- 🦖 ক্লাসিক T-Rex Runner গেমপ্লে — লাফ দিয়ে ক্যাকটাস ও উড়ন্ত শত্রু এড়িয়ে চলা
+- 🎮 **একটামাত্র টাচ সেন্সর** দিয়ে সম্পূর্ণ কন্ট্রোল — Single, Double, Triple, Quad ক্লিক এবং Long Press আলাদা আলাদা মিনিং বহন করে
+- ❤️ লাইফ সিস্টেম — শুরুতে ৩টা লাইফ, রাস্তায় হার্ট কুড়িয়ে সর্বোচ্চ ৫টা পর্যন্ত বাড়ানো যায়
+- 🌙 দিন-রাত পরিবর্তন — স্কোর বাড়ার সাথে সাথে স্ক্রিনের রং ইনভার্ট হয়ে দিন/রাতের ইফেক্ট তৈরি করে
+- 🔊 সাউন্ড ইফেক্ট সিস্টেম — জাম্প, হিট, গেম ওভার, হার্ট কুড়ানো — প্রতিটার আলাদা সুর (কোডে বিল্ট-ইন, বাজারের জন্য বাজার সেন্সর লাগবে)
+- ⚡ প্রগ্রেসিভ ডিফিকাল্টি — স্কোর যত বাড়ে, গেমের গতি (FPS) তত বাড়তে থাকে
+- 🖥️ স্প্ল্যাশ স্ক্রিন দিয়ে শুরু হয়, টাচ করলেই গেম শুরু
 
-## Files
+## 📁 প্রজেক্ট ফাইল ও ফোল্ডার স্ট্রাকচার
 
-| File | Purpose |
-|---|---|
-| `Dino_game_code.ino` | Main sketch — pin setup, `Wire.begin()`, `setup()`/`loop()` |
-| `t-rex-duino.h` | Hardware layer — buzzer, touch input, display driver, game loop |
-| `TRexCore.h` | Game engine — sprites, bitmaps (splash screen, Game Over, dino, cacti, etc.) |
+এই প্রজেক্টের ফাইলগুলো দুই জায়গায় ভাগ করে রাখতে হবে:
 
-All three files must stay in the **same folder** and be opened together in Arduino IDE (opening the `.ino` will auto-load the `.h` files as tabs).
+```
+Documents/Arduino/
+│
+├── Dino_game_code/                      ← Arduino স্কেচ ফোল্ডার (Sketchbook)
+│   └── Dino_game_code.ino               ← মূল কোড, এখান থেকেই Upload করবে
+│
+└── libraries/
+    └── dinogame/                        ← কাস্টম লাইব্রেরি ফোল্ডার
+        ├── t-rex-duino.h                ← গেম ইঞ্জিন (buzzer, touch input, main loop)
+        └── TRexCore.h                   ← গেমের কোর ক্লাস (Sprite, Trex, Ground, Cactus ইত্যাদি)
+```
 
-## Parts Used
+> ⚠️ **গুরুত্বপূর্ণ:** `TRexCore.h` এবং `t-rex-duino.h` — এই দুইটা ফাইল Arduino স্কেচ ফোল্ডারে রাখলে হবে না। এগুলো অবশ্যই তোমার কম্পিউটারের **`Documents\Arduino\libraries\dinogame`** ফোল্ডারের ভেতরে রাখতে হবে (এই `dinogame` নামে একটা নতুন ফোল্ডার বানিয়ে তার ভেতরে দুইটা `.h` ফাইল রাখো)। শুধু `Dino_game_code.ino` ফাইলটা আলাদা স্কেচ ফোল্ডারে (`Documents\Arduino\Dino_game_code\`) থাকবে।
+>
+> লাইব্রেরি ফোল্ডারে রাখার পর Arduino IDE রিস্টার্ট করে নিও, তাহলে `#include "t-rex-duino.h"` লাইনটা ঠিকমতো ফাইলদুটো খুঁজে পাবে।
 
-| Part | Module |
-|---|---|
-| MCU | ESP32-S3-N16R8 dev board (44-pin, dual USB-C) |
-| Display | 0.96" I2C OLED (SH1106, 128x64, dual-tone yellow/blue) — pins: `GND VDD SCK SDA` |
-| Input | TTP223 capacitive touch sensor — pins: `GND VCC SIG` |
-| Sound | 3-pin active buzzer module (optional) — pins: `− (GND)  middle (VCC)  S (Signal)` |
-
-## Wiring (ESP32-S3-N16R8)
-
-| Module | Module Pin | ESP32-S3 Pin |
+## 🧰 প্রয়োজনীয় উপকরণ
+| উপকরণ | পরিমাণ | নোট |
 |---|---|---|
-| **OLED** | GND | GND |
-| **OLED** | VDD | 3V3 |
-| **OLED** | SCK | GPIO9 |
-| **OLED** | SDA | GPIO8 |
-| **Touch Sensor** | GND | GND |
-| **Touch Sensor** | VCC | 3V3 |
-| **Touch Sensor** | SIG | GPIO4 |
-| **Buzzer** *(optional)* | − (GND) | GND |
-| **Buzzer** *(optional)* | middle (VCC) | 3V3 |
-| **Buzzer** *(optional)* | S (Signal) | GPIO12 |
+| ESP32-S3 N16R8 / ESP32 DevKit V1 | ১টি | নিচে দুটোর জন্যই আলাদা গাইড দেওয়া আছে |
+| 1.3" SH1106 OLED ডিসপ্লে (128x64, I2C) | ১টি | ⚠️ এই প্রজেক্টে **SH1106** ব্যবহার করা হয়েছে, সাধারণ SSD1306 (0.96") নয় — দুটো দেখতে প্রায় একই রকম হলেও কন্ট্রোলার চিপ আলাদা |
+| টাচ সেন্সর মডিউল (TTP223 বা সমতুল্য) | ১টি | ডিজিটাল আউটপুট টাচ প্যাড, গেমের একমাত্র কন্ট্রোলার |
+| ৩-পিন বাজার মডিউল (Buzzer) | ১টি | **ঐচ্ছিক (Optional)** — সাউন্ড ইফেক্টের জন্য, নিচে আলাদা গাইড দেখো |
+| জাম্পার ওয়্যার | কয়েকটা | |
+| USB কেবল | ১টি | পাওয়ার ও প্রোগ্রামিং এর জন্য |
 
-```
-                     ┌───────────────────────────────┐
-                     │         ESP32-S3-N16R8        │
-                     │                               │
-   OLED ── GND ──────┤ GND                           │
-   OLED ── VDD ──────┤ 3V3                           │
-   OLED ── SCK ──────┤ GPIO9                         │
-   OLED ── SDA ──────┤ GPIO8                         │
-                     │                               │
-   Touch ── GND ─────┤ GND                           │
-   Touch ── VCC ─────┤ 3V3                           │
-   Touch ── SIG ─────┤ GPIO4                         │
-                     │                               │
-   Buzzer ── − ──────┤ GND         (optional)        │
-   Buzzer ── VCC ────┤ 3V3         (optional)        │
-   Buzzer ── S ──────┤ GPIO12      (optional)        │
-                     └───────────────────────────────┘
-```
+## 🔊 (ঐচ্ছিক) বাজার/বাজার (Buzzer) সংযোগ গাইড
 
-**Pins avoided (and why):**
+কোডে সাউন্ড ইফেক্টের সম্পূর্ণ সিস্টেম আগে থেকেই বিল্ট-ইন আছে (জাম্প, হিট, গেম ওভার, হার্ট কুড়ানো — প্রতিটার আলাদা সুর) — কিন্তু ডিফল্টভাবে কোনো বাজার ফিজিক্যালি লাগানো নেই বলে সাউন্ড শোনা যায় না। তুমি চাইলে একটা সাধারণ **৩-পিন অ্যাক্টিভ/প্যাসিভ বাজার মডিউল** লাগিয়ে সাউন্ড চালু করতে পারো — এর জন্য কোনো কোড পরিবর্তনের দরকার নেই, শুধু ওয়্যারিং করলেই চলবে।
 
-| Pin(s) | Reason |
-|---|---|
-| GPIO0, 3, 45, 46 | Strapping pins — control boot mode |
-| GPIO19, 20 | Native USB D−/D+ — can break the USB connection if used |
-| GPIO22–25 | Don't physically exist on the ESP32-S3 chip |
-| GPIO26–32 | Reserved internally for flash/PSRAM, not broken out on this board |
+### 🔌 বাজার কানেকশন (৩-পিন মডিউল: VCC, I/O, GND)
 
-Power: all modules run fine off the **3V3** rail. If the buzzer sounds too quiet, it can instead be powered from the **5V** pin — signal stays on GPIO12 either way. The buzzer is optional; the game runs normally without one connected (silently).
-
-> **Note on GPIO4:** this build uses GPIO4 for the touch sensor (instead of GPIO15) so the wiring is identical across this project and other sketches in the same series — swap sketches by re-uploading code only, no rewiring needed.
-
-## Arduino IDE Setup
-
-1. **Board:** Tools → Board → select **"ESP32S3 Dev Module"** (not plain "ESP32 Dev Module").
-2. **USB CDC On Boot:** Tools → USB CDC On Boot → **Enabled**. Needed on boards with only a native-USB port, otherwise `Serial.println()` output won't show in the Serial Monitor.
-3. **Upload:** if the IDE gets stuck on "Connecting...", hold the **BOOT** button, start the upload, release BOOT once "Connecting..." appears.
-
-## What's Custom in This Build
-
-### Splash screen
-Shows on power-up until touched:
-- **Dino Game** (large, top)
-- For More Visit My Youtube Channel
-- **Tech Raz Friday** (large)
-- Contact me on Facebook
-- www.facebook.com/mdraz1995
-
-Baked directly into `TRexCore.h` as a full-screen bitmap (`splash_screen_bitmap`), positioned to match the display's yellow (top) / blue (rest) dual-tone zones.
-
-### Game Over screen
-- **GAME OVER** — large bold text across the top
-- Retry icon — center of screen (tap to restart)
-- Score — below the retry icon, centered (shown top-right during normal play)
-
-## Key Fixes Applied for This Hardware
-
-These were necessary changes from the original t-rex-duino code, specific to the ESP32-S3-N16R8 + TTP223 touch sensor combination:
-
-1. **I2C pins:** `Wire.begin(21, 22)` → `Wire.begin(8, 9)` — the ESP32-S3 chip has no GPIO22 at all (it skips GPIO22–25), so the OLED wouldn't have initialized on the original pins.
-2. **Touch sensor polarity:** the TTP223 module actively drives its SIG pin — **HIGH when touched, LOW when idle** (unlike a plain button wired with a pull-up, which the original code assumed). Fixed:
-   - `pinMode(TOUCH_SENSOR_PIN, INPUT)` instead of `INPUT_PULLUP`
-   - `buttonPressed()` now checks `== HIGH` instead of `== LOW`
-3. **Touch sensor pin:** moved from GPIO15 to **GPIO4** to standardize wiring with other sketches in this series.
-
-Both fixes are already applied in the files provided — no further changes needed, just wire it up as above and upload.
-
-## Porting to ESP32 Devkit1
-
-The game logic, libraries, and file structure are identical on a standard **ESP32 Devkit1 (ESP32-WROOM-32)** board — only the **wiring** and a **couple of lines in `Dino_game_code.ino`** change, since the S3 and the original ESP32 have different chip layouts.
-
-### Wiring (ESP32 Devkit1)
-
-| Module | Module Pin | ESP32 Devkit1 Pin |
+| বাজার পিন | ESP32-S3 পিন | ESP32 DevKit V1 পিন |
 |---|---|---|
-| **OLED** | GND | GND |
-| **OLED** | VDD | 3V3 |
-| **OLED** | SCK | GPIO22 |
-| **OLED** | SDA | GPIO21 |
-| **Touch Sensor** | GND | GND |
-| **Touch Sensor** | VCC | 3V3 |
-| **Touch Sensor** | SIG | GPIO4 |
-| **Buzzer** *(optional)* | − (GND) | GND |
-| **Buzzer** *(optional)* | middle (VCC) | 3V3 |
-| **Buzzer** *(optional)* | S (Signal) | GPIO27 |
+| VCC (+) | 3.3V | 3.3V |
+| I/O (Signal/Data) | GPIO 12 | GPIO 12 |
+| GND (−) | GND | GND |
 
-```
-                     ┌───────────────────────────────┐
-                     │        ESP32 Devkit1          │
-                     │        (WROOM-32)             │
-   OLED ── GND ──────┤ GND                           │
-   OLED ── VDD ──────┤ 3V3                           │
-   OLED ── SCK ──────┤ GPIO22                        │
-   OLED ── SDA ──────┤ GPIO21                        │
-                     │                               │
-   Touch ── GND ─────┤ GND                           │
-   Touch ── VCC ─────┤ 3V3                           │
-   Touch ── SIG ─────┤ GPIO4                         │
-                     │                               │
-   Buzzer ── − ──────┤ GND         (optional)        │
-   Buzzer ── VCC ────┤ 3V3         (optional)        │
-   Buzzer ── S ──────┤ GPIO27      (optional)        │
-                     └───────────────────────────────┘
+কোডে এটা এভাবে আগে থেকেই ডিফাইন করা আছে (কোনো পরিবর্তন লাগবে না):
+```cpp
+#define BUZZER_PIN 12
 ```
 
-**Why these pins differ from the S3 wiring:**
+### 🖼️ ওয়্যারিং ডায়াগ্রাম (বাজার সহ, ESP32-S3 উদাহরণ)
+```
+                ┌─────────────────────────┐
+                │      ESP32-S3 N16R8      │
+                │                          │
+     OLED VCC ──┤ 3.3V                     │
+     OLED GND ──┤ GND                      │
+     OLED SDA ──┤ GPIO 8                   │
+     OLED SCL ──┤ GPIO 9                   │
+                │                          │
+   TOUCH VCC  ──┤ 3.3V                     │
+   TOUCH GND  ──┤ GND                      │
+   TOUCH OUT  ──┤ GPIO 4                   │
+                │                          │
+  BUZZER VCC  ──┤ 3.3V                     │
+  BUZZER GND  ──┤ GND                      │
+  BUZZER I/O  ──┤ GPIO 12                  │
+                │                          │
+                └─────────────────────────┘
+```
 
-| Pin | S3 Build | Devkit1 Build | Reason |
-|---|---|---|---|
-| I2C SDA/SCK | GPIO8 / GPIO9 | GPIO21 / GPIO22 | GPIO8/9 on the original ESP32 are wired to the onboard SPI flash — unusable for I/O. GPIO21/22 are that chip's standard, safe I2C default. |
-| Touch SIG | GPIO4 | GPIO4 | Safe and free on both chips — no change needed. |
-| Buzzer Signal | GPIO12 | GPIO27 | GPIO12 is a strapping pin (MTDI) on the original ESP32 — if it's HIGH at boot, it can force the wrong flash voltage mode and the board may fail to boot. GPIO27 is a general-purpose pin with no such restriction. |
+> ℹ️ **নোট:** DevKit V1 তে পোর্ট করলেও `BUZZER_PIN` এর মান (GPIO 12) অপরিবর্তিত থাকবে — শুধু OLED এর SDA/SCL পিন বদলাতে হয় (উপরে সেকশন ২ দেখো), বাজারের পিন দুই বোর্ডেই একই।
+>
+> ⚠️ **৩-পিন বাজার মডিউল সম্পর্কে সতর্কতা:** বাজার মডিউল দুই ধরনের হয় —
+> - **Active Buzzer (সক্রিয় বাজার):** এটাতে নিজস্ব অসিলেটর থাকে, শুধু ON/OFF সিগন্যাল দিলেই একটা নির্দিষ্ট সুরে বাজে। এই কোডের `tone()`/`noTone()` ফাংশনের সাথে ভালো কাজ করে, তবে বিভিন্ন ফ্রিকোয়েন্সির (`freq`) সুর ঠিকমতো বাজবে না — সবসময় একই সুরে বাজবে।
+> - **Passive Buzzer (প্যাসিভ বাজার):** এটাতে নিজস্ব অসিলেটর নেই, মাইক্রোকন্ট্রোলার থেকে পাঠানো ফ্রিকোয়েন্সি অনুযায়ী বিভিন্ন সুরে বাজে। এই প্রজেক্টের সাউন্ড ইফেক্টগুলো (জাম্প, হিট, গেম ওভার ইত্যাদি) সঠিকভাবে শুনতে চাইলে **Passive Buzzer ব্যবহার করাই ভালো**, কারণ কোডে বিভিন্ন ফ্রিকোয়েন্সি (`freq`) ব্যবহার করে আলাদা আলাদা সুর তৈরি করা হয়েছে।
+>
+> যদি নিশ্চিত না থাকো তোমার বাজারটা active না passive, তাহলে লাগিয়ে টেস্ট করে দেখো — যদি সবসময় একই সুরে "বিপ বিপ" করে তাহলে সেটা active, আর যদি বিভিন্ন সুরে (উঁচু-নিচু টোনে) মেলোডি বাজে তাহলে সেটা passive।
 
-### Code changes (`Dino_game_code.ino`)
+## 📚 প্রয়োজনীয় লাইব্রেরি
+- কোডে ব্যবহৃত ডিসপ্লে ড্রাইভার (`SH1106` ক্লাস) এবং গেম ইঞ্জিন `TRexCore.h` এর মধ্যেই বিল্ট-ইন আছে — আলাদা করে কোনো OLED লাইব্রেরি (যেমন Adafruit SSD1306/U8g2) ইনস্টল করার দরকার নেই।
+- `Wire` (I2C কমিউনিকেশনের জন্য) — ESP32 বোর্ড প্যাকেজের সাথেই বিল্ট-ইন থাকে।
+- `SPI` — বিল্ট-ইন, এই প্রজেক্টে ব্যবহৃত না হলেও কোডে ইনক্লুড করা আছে।
 
-Only two lines need to change:
+---
+
+# 🅰️ সেকশন ১: ESP32-S3 N16R8 এর জন্য (মূল/অরিজিনাল বোর্ড)
+
+কোডটা মূলত এই বোর্ডের পিন সেটিংসেই লেখা হয়েছে (Themochi প্রজেক্টের সাথে মিল রেখে) — তাই এতে সরাসরি আপলোড করলেই কাজ করবে, কোনো পরিবর্তন লাগবে না।
+
+## 🔌 পিন কানেকশন (ESP32-S3)
+
+| ডিভাইস | পিন | ESP32-S3 পিন |
+|---|---|---|
+| OLED (SH1106) | SDA | GPIO 8 |
+| OLED (SH1106) | SCL | GPIO 9 |
+| OLED (SH1106) | VCC | 3.3V |
+| OLED (SH1106) | GND | GND |
+| টাচ সেন্সর | OUT / Signal | GPIO 4 |
+| টাচ সেন্সর | VCC | 3.3V |
+| টাচ সেন্সর | GND | GND |
+
+কোডে এটা এভাবে সেট করা আছে:
+```cpp
+#define TOUCH_SENSOR_PIN 4
+Wire.begin(8, 9);  // SDA = GPIO8, SCL = GPIO9 (ESP32-S3 তে GPIO22 নেই বলে এই পিন ব্যবহার করা হয়েছে)
+```
+
+### 🖼️ ওয়্যারিং ডায়াগ্রাম (ESP32-S3)
+```
+                ┌─────────────────────────┐
+                │      ESP32-S3 N16R8      │
+                │                          │
+     OLED VCC ──┤ 3.3V                     │
+     OLED GND ──┤ GND                      │
+     OLED SDA ──┤ GPIO 8                   │
+     OLED SCL ──┤ GPIO 9                   │
+                │                          │
+   TOUCH VCC  ──┤ 3.3V                     │
+   TOUCH GND  ──┤ GND                      │
+   TOUCH OUT  ──┤ GPIO 4                   │
+                │                          │
+                └─────────────────────────┘
+```
+
+## ⚙️ সেটআপ করার নিয়ম
+1. উপরের ফোল্ডার স্ট্রাকচার অনুযায়ী `TRexCore.h` ও `t-rex-duino.h` ফাইলদুটো `Documents\Arduino\libraries\dinogame\` ফোল্ডারে রাখো।
+2. `Dino_game_code.ino` ফাইলটা `Documents\Arduino\Dino_game_code\` ফোল্ডারে রাখো (ফোল্ডারের নাম আর `.ino` ফাইলের নাম একই হতে হবে — এটা Arduino IDE এর নিয়ম)।
+3. Arduino IDE বন্ধ থাকলে খোলো (আগে থেকে খোলা থাকলে রিস্টার্ট করো)।
+4. উপরের টেবিল অনুযায়ী OLED ও টাচ সেন্সর কানেক্ট করো।
+5. Board সিলেক্ট করো: **ESP32S3 Dev Module**, সঠিক COM পোর্ট বেছে নাও।
+6. **Upload** বাটনে ক্লিক করো।
+7. আপলোড শেষে OLED-এ স্প্ল্যাশ স্ক্রিন দেখাবে — টাচ সেন্সরে চাপ দিলেই গেম শুরু হয়ে যাবে!
+
+---
+
+# 🅱️ সেকশন ২: ESP32 DevKit V1 (ESP32-WROOM-32) এ পোর্ট করার গাইড
+
+তুমি যদি সাধারণ **ESP32 DevKit V1** বোর্ডে এই গেমটা চালাতে চাও, তাহলে শুধু একটা লাইন পরিবর্তন করলেই চলবে — বাকি সব কোড অপরিবর্তিত থাকবে।
+
+> ℹ️ কোডের কমেন্টেই লেখা আছে — *"ESP32-S3 has no GPIO22, so SDA=8, SCL=9 are used instead"*। যেহেতু DevKit V1-এ GPIO 21/22 এ ডিফল্ট I2C পিন থাকে (এবং এগুলোই সবচেয়ে নিরাপদ পছন্দ), তাই DevKit V1-এ এই পিনগুলোই ব্যবহার করা উচিত।
+
+## 🔌 পিন কানেকশন (ESP32 DevKit V1)
+
+| ডিভাইস | পিন | ESP32 DevKit V1 পিন |
+|---|---|---|
+| OLED (SH1106) | SDA | GPIO 21 |
+| OLED (SH1106) | SCL | GPIO 22 |
+| OLED (SH1106) | VCC | 3.3V |
+| OLED (SH1106) | GND | GND |
+| টাচ সেন্সর | OUT / Signal | GPIO 4 |
+| টাচ সেন্সর | VCC | 3.3V |
+| টাচ সেন্সর | GND | GND |
+
+### 🖼️ ওয়্যারিং ডায়াগ্রাম (ESP32 DevKit V1)
+```
+                ┌─────────────────────────┐
+                │     ESP32 DevKit V1      │
+                │      (ESP32-WROOM-32)    │
+                │                          │
+     OLED VCC ──┤ 3.3V                     │
+     OLED GND ──┤ GND                      │
+     OLED SDA ──┤ GPIO 21                  │
+     OLED SCL ──┤ GPIO 22                  │
+                │                          │
+   TOUCH VCC  ──┤ 3.3V                     │
+   TOUCH GND  ──┤ GND                      │
+   TOUCH OUT  ──┤ GPIO 4                   │
+                │                          │
+                └─────────────────────────┘
+```
+
+## 🛠️ কোডে যা পরিবর্তন করতে হবে
+
+`Dino_game_code.ino` ফাইলে এই লাইনটা খুঁজে বের করো:
 
 ```cpp
-// --- User config: change pins to match your wiring ---
-#define TOUCH_SENSOR_PIN 4    // unchanged
-#define BUZZER_PIN 27         // was 12 on the S3 build
-// ----------------------------------------------------
-
-void setup() {
-  ...
-  Wire.begin(21, 22);   // was Wire.begin(8, 9) on the S3 build
-  ...
-}
+Wire.begin(8, 9);  // ESP32-S3 has no GPIO22, so SDA=8, SCL=9 are used instead
 ```
 
-No changes are needed in `t-rex-duino.h` or `TRexCore.h` — the touch polarity fix (`INPUT` + `HIGH`-on-touch) and all game/graphics code work the same on both chips.
+এটা পরিবর্তন করে এভাবে লিখো:
 
-### Arduino IDE Setup (Devkit1)
+```cpp
+Wire.begin(21, 22);  // ESP32 DevKit V1 এর ডিফল্ট I2C পিন (SDA=21, SCL=22)
+```
 
-1. **Board:** Tools → Board → select **"ESP32 Dev Module"** (not "ESP32S3 Dev Module").
-2. **USB CDC On Boot:** not applicable — Devkit1 uses an onboard USB-to-serial chip (CP2102/CH340), so Serial Monitor works without this setting.
-3. **Upload:** if it gets stuck on "Connecting...", hold **BOOT**, start the upload, release BOOT once "Connecting..." appears — same as the S3 build.
+`TOUCH_SENSOR_PIN` (GPIO 4) এবং `BUZZER_PIN` (GPIO 12) দুটোই দুই বোর্ডেই একই থাকবে — এগুলো পরিবর্তনের দরকার নেই।
 
-## Credits
+```cpp
+#define TOUCH_SENSOR_PIN 4   // অপরিবর্তিত থাকবে
+#define BUZZER_PIN 12        // অপরিবর্তিত থাকবে (এই প্রজেক্টে বাজার সরাসরি লাগানো নেই)
+```
 
-Base game engine: [T-rex-duino](https://github.com/AlexIII/t-rex-duino) by [AlexIII](https://github.com/AlexIII). Ported to ESP32-S3-N16R8 and adapted here with custom branding and Game Over layout.
+## ⚙️ Arduino IDE-তে সেটআপ (DevKit V1)
+1. একই ফোল্ডার স্ট্রাকচার মেনে চলো — `TRexCore.h` ও `t-rex-duino.h` অবশ্যই `Documents\Arduino\libraries\dinogame\` তে থাকবে।
+2. উপরের নিয়মে `Wire.begin()` লাইনটা `21, 22` তে পরিবর্তন করো।
+3. OLED কে GPIO 21 (SDA) ও GPIO 22 (SCL) এর সাথে কানেক্ট করো, টাচ সেন্সর GPIO 4 তে যথারীতি।
+4. Arduino IDE-তে Board সিলেক্ট করো: **ESP32 Dev Module** (ESP32-S3 না — এটা সাধারণ ESP32 এর জন্য)।
+5. সঠিক COM পোর্ট বেছে নিয়ে **Upload** করো।
+6. বাকি সব একই — টাচ সেন্সরে চাপ দিয়ে গেম শুরু করো।
+
+> 💡 **টিপস:** যদি আপলোড করার সময় মেমোরি/ফ্ল্যাশ স্পেস নিয়ে সমস্যা হয়, তাহলে **Tools → Partition Scheme** থেকে বড় একটা পার্টিশন স্কিম বেছে নাও।
+
+---
+
+## 🎮 কন্ট্রোল গাইড (টাচ সেন্সর দিয়ে)
+
+গেমের ভেতরে টাচ সেন্সরের বিভিন্ন ধরনের চাপ আলাদা আলাদা কাজ করে:
+
+| অ্যাকশন | কাজ |
+|---|---|
+| চেপে ধরে রাখা (Hold) | ডাইনো লাফ দেবে (যতক্ষণ চেপে রাখবে ততক্ষণ লাফের উচ্চতা বাড়বে) |
+| এক ট্যাপ (Single Click) | গেম ওভার স্ক্রিনে মেনুতে ফিরে যাওয়ার জন্য |
+| লম্বা চাপ (Long Press, ৫০০ms+) | গেম ওভার স্ক্রিনে মেনুতে ফিরে যাওয়ার জন্য (Single Click এর বিকল্প) |
+| স্প্ল্যাশ স্ক্রিনে যেকোনো ট্যাপ | গেম শুরু হবে |
+
+> ℹ️ কোডে Double/Triple/Quad ক্লিক শনাক্ত করার লজিকও আছে (ভবিষ্যতে নতুন ফিচার যোগ করার জন্য প্রস্তুত করা), তবে বর্তমান গেমপ্লেতে মূলত হোল্ড (জাম্পের জন্য) আর সিঙ্গেল ক্লিক/লং প্রেস (মেনুতে ফেরার জন্য) ব্যবহার করা হয়েছে।
+
+## 🐞 সাধারণ সমস্যা ও সমাধান
+| সমস্যা | সমাধান |
+|---|---|
+| কম্পাইল করার সময় `t-rex-duino.h: No such file or directory` এরর | `TRexCore.h` ও `t-rex-duino.h` ফাইলদুটো সঠিক জায়গায় (`Documents\Arduino\libraries\dinogame\`) আছে কিনা চেক করো, এবং Arduino IDE রিস্টার্ট করো |
+| OLED-এ কিছু দেখা যাচ্ছে না | ওয়্যারিং চেক করো — VCC→3.3V, GND→GND, SDA/SCL সঠিক পিনে কিনা দেখো; এটা SH1106 কিনা নিশ্চিত করো (SSD1306 হলে ছবি এলোমেলো বা ফাঁকা দেখাতে পারে) |
+| স্ক্রিনের অর্ধেক অংশ কালো/ফাঁকা দেখাচ্ছে | ভুল ড্রাইভার (SSD1306 বনাম SH1106) ব্যবহারের লক্ষণ — ডিসপ্লে মডিউলের প্রকৃত কন্ট্রোলার চিপ যাচাই করো |
+| ডাইনো লাফাচ্ছে না | টাচ সেন্সরের সংবেদনশীলতা (sensitivity) পটেনশিওমিটার (থাকলে) ঠিক করো, ওয়্যারিং চেক করো |
+| গেম শুরুই হচ্ছে না, স্প্ল্যাশ স্ক্রিনেই আটকে আছে | স্প্ল্যাশ স্ক্রিনে টাচ সেন্সরে একবার ট্যাপ করো — এটাই গেম শুরু করার নিয়ম |
+| বাজার লাগানোর পরও কোনো শব্দ হচ্ছে না | VCC/GND/I/O ওয়্যারিং চেক করো, GPIO 12 সঠিকভাবে কানেক্ট আছে কিনা দেখো, এবং বাজারটা active নাকি passive সেটা যাচাই করো |
+| বাজার থেকে শুধু একটানা একই সুরে বিপ শব্দ আসছে, গেমের বিভিন্ন সাউন্ড ইফেক্ট শোনা যাচ্ছে না | এটা Active Buzzer ব্যবহারের লক্ষণ — বিভিন্ন সুরে সাউন্ড ইফেক্ট শুনতে চাইলে Passive Buzzer দিয়ে বদলাও |
+
+## 📄 লাইসেন্স ও ক্রেডিট
+মূল গেম ইঞ্জিন **[T-rex-duino](https://github.com/AlexIII/t-rex-duino)** — তৈরি করেছেন [AlexIII](https://github.com/AlexIII)। এই ভার্সনটা ESP32-S3 এর জন্য কাস্টমাইজ করে পোর্ট করা হয়েছে। মূল প্রজেক্টের লাইসেন্স অনুযায়ী ব্যবহার ও শেয়ার করা যাবে।
